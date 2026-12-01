@@ -426,16 +426,25 @@ fn compute_codegen(
 
             entities.push(control_file_entity);
         };
+        let mut constructors = Vec::new();
         for name in symbols.iter() {
             let name_ident = Ident::new(name, Span::call_site());
             out.extend(quote::quote! {
                 unsafe extern "Rust" {
                     fn #name_ident() -> ::pgrx::pgrx_sql_entity_graph::SqlGraphEntity;
                 }
-                let entity = unsafe { #name_ident() };
-                entities.push(entity);
             });
+            constructors.push(name_ident);
         }
+        // Reuse one stack slot even for extensions with thousands of entities.
+        // Separate calls in an unoptimized build can exhaust Windows' main stack.
+        out.extend(quote::quote! {
+            let constructors: &[unsafe fn() -> ::pgrx::pgrx_sql_entity_graph::SqlGraphEntity] =
+                &[#(#constructors),*];
+            for constructor in constructors {
+                entities.push(unsafe { constructor() });
+            }
+        });
         out
     };
     let build = {

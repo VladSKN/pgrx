@@ -533,7 +533,8 @@ jobs:
           Write-Output ""
 
           echo "----- Install sccache -----"
-          Invoke-WebRequest -Uri "https://github.com/mozilla/sccache/releases/download/v0.5.4/sccache-v0.5.4-x86_64-pc-windows-msvc.tar.gz" -OutFile "sccache.tar.gz"
+          curl.exe --fail --location --retry 3 --retry-all-errors "https://github.com/mozilla/sccache/releases/download/v0.5.4/sccache-v0.5.4-x86_64-pc-windows-msvc.tar.gz?run=$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT" --output sccache.tar.gz
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           tar -xzvf sccache.tar.gz
           Move-Item -Force "sccache-v0.5.4-x86_64-pc-windows-msvc\sccache.exe" -Destination "C:\Windows\System32"
           New-Item -ItemType Directory -Force -Path $env:SCCACHE_DIR | Out-Null
