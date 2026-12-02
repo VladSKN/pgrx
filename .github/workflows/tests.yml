@@ -422,17 +422,40 @@ jobs:
 
     steps:
       - uses: Homebrew/actions/setup-homebrew@main
+        if: runner.arch == 'ARM64'
 
       # install postgres with homebrew, but do't let homebrew do an update too.  The update
       # process not only takes forever, but it tends to fail when the internet changes
       #       https://github.com/Homebrew/brew/issues/1670#issuecomment-267096602
       - name: brew install postgresql
+        if: runner.arch == 'ARM64'
         run: |
           HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1 brew install ${FORMULA}
           
           echo "$(brew --prefix ${FORMULA})/bin" >> $GITHUB_PATH
         env:
           FORMULA: postgresql@${{ matrix.postgresql }}
+
+      # Homebrew no longer publishes Intel bottles. Use the official universal binaries.
+      - name: Install Postgres.app on Intel
+        if: runner.arch == 'X64'
+        env:
+          POSTGRES_MAJOR: ${{ matrix.postgresql }}
+        run: |
+          case "$POSTGRES_MAJOR" in
+            15) POSTGRES_SHA=56befeb4b82ddf745ff6cfd46ac9dc101ade7ae67fd5a79c0c564eeb12011b59 ;;
+            16) POSTGRES_SHA=cdd4023c68cd0a21b8de6ac7c6e325097182a44e60ab037531ba5ac713274661 ;;
+          esac
+          POSTGRES_DMG="$RUNNER_TEMP/Postgres.dmg"
+          curl --fail --location --retry 3 --retry-all-errors \
+            "https://github.com/PostgresApp/PostgresApp/releases/download/v2.9.7/Postgres-2.9.7-${POSTGRES_MAJOR}.dmg?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            --output "$POSTGRES_DMG"
+          echo "$POSTGRES_SHA  $POSTGRES_DMG" | shasum -a 256 --check
+          mkdir -p "$RUNNER_TEMP/postgres-mount"
+          hdiutil attach "$POSTGRES_DMG" -nobrowse -mountpoint "$RUNNER_TEMP/postgres-mount"
+          sudo ditto "$RUNNER_TEMP/postgres-mount/Postgres.app" /Applications/Postgres.app
+          hdiutil detach "$RUNNER_TEMP/postgres-mount"
+          echo "/Applications/Postgres.app/Contents/Versions/$POSTGRES_MAJOR/bin" >> "$GITHUB_PATH"
 
       - uses: actions/checkout@v4
 

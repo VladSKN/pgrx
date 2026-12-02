@@ -442,6 +442,8 @@ fn compute_codegen(
             let constructors: &[unsafe fn() -> ::pgrx::pgrx_sql_entity_graph::SqlGraphEntity] =
                 &[#(#constructors),*];
             for constructor in constructors {
+                // SAFETY: pgrx's entity macros export these metadata constructors with
+                // this exact Rust ABI and return type; the declarations above match them.
                 entities.push(unsafe { constructor() });
             }
         });
